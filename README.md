@@ -15,7 +15,7 @@ You need the NASHandler class from the log_converter repo found in nas_handler.p
 
 Also make sure you have a working ssh-key
 
-Edit src/log_converter/config.py:
+Edit src/qc_data_plausability/config.py:
 
 SFTP_HOST, SFTP_PORT, SFTP_USERNAME
 

@@ -1,7 +1,7 @@
 import logging
-from src.qc_data_plausability.config import CONFIG
-from src.qc_data_plausability.catalog import build_catalog
-from src.qc_data_plausability.checks import run_checks
+from src.data_plausability.config import CONFIG
+from src.data_plausability.catalog import build_catalog
+from src.data_plausability.checks import run_checks
 
 # Setup logging
 logging.basicConfig(
