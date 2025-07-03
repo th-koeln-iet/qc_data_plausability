@@ -13,10 +13,12 @@ def list_remote_h5(handler, path: str) -> list:
     files = []
     try:
         for entry in handler.sftp.listdir_attr(path):
+            if entry.filename == '#recycle' or entry.filename == "RNG":
+                continue
             rp = os.path.join(path, entry.filename).replace('\\', '/')
             if entry.st_mode & 0o40000:
                 files.extend(list_remote_h5(handler, rp))
-            elif entry.filename.endswith('.h5'):
+            elif entry.filename.endswith('.h5') and not entry.filename.startswith('Osc'):
                 files.append(rp)
     except Exception as e:
         logger.error(f"Error listing {path}: {e}")
@@ -52,7 +54,7 @@ def build_catalog(cfg: dict = CONFIG) -> pd.DataFrame:
     snap = cfg.get('snapshot_interval', 500)
     new_recs = []
     for idx, fpath in enumerate(to_process, start=1):
-        new_recs += process_file(fpath, handler)
+        new_recs += process_file(fpath, handler, idx)
         if idx % snap == 0 or idx == len(to_process):
             interim = pd.concat([catalog, pd.DataFrame(new_recs)], ignore_index=True) if not catalog.empty else pd.DataFrame(new_recs)
             interim.to_parquet(cfg['catalog_path'], index=False)

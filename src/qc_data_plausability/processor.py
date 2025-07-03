@@ -9,8 +9,8 @@ from .parser import parse_filename, parse_provider, detect_time_column
 logger = logging.getLogger(__name__)
 
 
-def process_file(remote_path: str, handler) -> list:
-    logger.info(f"Processing {remote_path}")
+def process_file(remote_path: str, handler, idx) -> list:
+    logger.info(f"#File: {idx} | Processing {remote_path}")
     local_path = tempfile.mktemp(suffix='.h5')
     handler.sftp.get(remote_path, local_path)
     # load HDF5
