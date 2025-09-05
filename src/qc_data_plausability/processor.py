@@ -6,14 +6,16 @@ import numpy as np
 import logging
 from .parser import parse_filename, parse_provider, detect_time_column
 
+
 logger = logging.getLogger(__name__)
 
 
-def process_file(remote_path: str, handler, idx) -> list:
+def process_file(remote_path: str, handler, idx):
     logger.info(f"#File: {idx} | Processing {remote_path}")
     local_path = tempfile.mktemp(suffix='.h5')
     handler.sftp.get(remote_path, local_path)
-    # load HDF5
+
+    # Lade Datei
     try:
         df = pd.read_hdf(local_path, '/data')
     except Exception:
@@ -22,12 +24,13 @@ def process_file(remote_path: str, handler, idx) -> list:
         except Exception as e:
             logger.warning(f"Failed to read {remote_path}: {e}")
             os.remove(local_path)
-            return []
+            return None, None
     os.remove(local_path)
 
+    # Metadaten
     meta = parse_filename(remote_path)
     provider = parse_provider(remote_path)
-    rec = {
+    general = {
         'remote_file': remote_path,
         'provider': provider,
         'interval': meta['interval'],
@@ -37,26 +40,31 @@ def process_file(remote_path: str, handler, idx) -> list:
         'n_rows': len(df),
         'columns': json.dumps(list(df.columns))
     }
-    # Time metrics
+
     try:
         time_col = detect_time_column(df)
         times = pd.to_datetime(df[time_col], errors='coerce').dropna().sort_values()
-        rec.update({
+        general.update({
             't_min': times.min(),
             't_max': times.max(),
             'median_interval_s': times.diff().dt.total_seconds().median(),
             'max_gap_s': times.diff().dt.total_seconds().max()
         })
     except Exception:
-        rec.update({k: None for k in ['t_min','t_max','median_interval_s','max_gap_s']})
+        general.update({k: None for k in ['t_min', 't_max', 'median_interval_s', 'max_gap_s']})
 
-    # Missingness
-    rec['missing_ratio'] = df.isna().mean().max()
-    # Numeric stats
-    for c in df.select_dtypes(include=[np.number]):
-        rec[f"{c}_mean"] = df[c].mean()
-        rec[f"{c}_std"] = df[c].std()
-        rec[f"{c}_min"] = df[c].min()
-        rec[f"{c}_max"] = df[c].max()
+    general['missing_ratio'] = df.isna().mean().max()
 
-    return [rec]
+    # Stats
+    df_num = df.select_dtypes(include=[np.number])
+    stats = {}
+    for col in df_num.columns:
+        stats[f"{col}_mean"] = df_num[col].mean()
+        stats[f"{col}_std"] = df_num[col].std()
+        stats[f"{col}_min"] = df_num[col].min()
+        stats[f"{col}_max"] = df_num[col].max()
+
+    stats_df = pd.DataFrame([stats])
+    stats_df.insert(0, 'remote_file', remote_path)
+
+    return general, stats_df

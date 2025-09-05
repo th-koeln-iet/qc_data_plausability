@@ -37,6 +37,9 @@ def build_catalog(cfg: dict = CONFIG) -> pd.DataFrame:
         folder_matching=FOLDER_MATCHING,
         default_target_dict=DEFAULT_TARGET_DICT
     )
+    os.makedirs(CONFIG['stats_folder'], exist_ok=True)
+    os.makedirs(os.path.dirname(CONFIG['catalog_path']), exist_ok=True)
+
     handler.connect_sftp()
     files = list_remote_h5(handler, cfg['remote_folder'])
     logger.info(f"Found {len(files)} .h5 files")
@@ -52,15 +55,36 @@ def build_catalog(cfg: dict = CONFIG) -> pd.DataFrame:
         logger.info("No existing catalog – processing all files")
 
     snap = cfg.get('snapshot_interval', 500)
-    new_recs = []
+    KNOWN_INTERVALS = {'1s', '2h', 'Ns', '10s', 'Mmin', '10min', '10T', '150T', 'BinIn', 'Osc', 'Hp'}
+    stats_per_interval = {k: [] for k in KNOWN_INTERVALS}
+    general_recs = []
+
     for idx, fpath in enumerate(to_process, start=1):
-        new_recs += process_file(fpath, handler, idx)
+        general, stats = process_file(fpath, handler, idx)
+        if general is None:
+            continue
+
+        general_recs.append(general)
+
+        interval = general['interval']
+        if interval in KNOWN_INTERVALS and stats is not None:
+            stats_per_interval[interval].append(stats)
+
+        # Schnappschuss
         if idx % snap == 0 or idx == len(to_process):
-            interim = pd.concat([catalog, pd.DataFrame(new_recs)], ignore_index=True) if not catalog.empty else pd.DataFrame(new_recs)
-            interim.to_parquet(cfg['catalog_path'], index=False)
-            logger.info(f"Snapshot at {idx}/{len(to_process)}: total {len(interim)} records")
-            catalog = interim
-            new_recs = []
+            pd.DataFrame(general_recs).to_parquet(cfg['catalog_path'], index=False)
+            logger.info(f"Saved catalog snapshot with {len(general_recs)} entries")
+
+            for k, dfs in stats_per_interval.items():
+                if dfs:
+                    path = os.path.join(cfg["stats_folder"], f'stats_{k}.parquet')
+                    df_all = pd.concat(dfs, ignore_index=True)
+                    if os.path.exists(path):
+                        df_prev = pd.read_parquet(path)
+                        df_all = pd.concat([df_prev, df_all], ignore_index=True)
+                    df_all.to_parquet(path, index=False)
+                    logger.info(f"Saved stats for interval '{k}' with {len(df_all)} rows")
+                    stats_per_interval[k] = []
 
     handler.close_connection()
     logger.info(f"Final catalog build complete: {len(catalog)} records")

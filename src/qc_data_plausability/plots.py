@@ -135,7 +135,7 @@ def plot_offline_report(path):
 
 def duplicate_check():
     import pandas as pd
-    df = pd.read_parquet("metadata_catalog.parquet")
+    df = pd.read_parquet("data/metadata_catalog.parquet")
 
     dupes_mask = df.drop(columns=['remote_file', "provider"]).duplicated(keep=False)
     duplicates = df[dupes_mask]
@@ -160,7 +160,7 @@ def duplicate_check():
     print(copies_only)
 
 def heatmaps():
-    df = pd.read_parquet("metadata_catalog.parquet")
+    df = pd.read_parquet("data/metadata_catalog.parquet")
     df = df[df["provider"] != "#recycle"]
     # 1) ensure timestamps are real datetimes
     df['file_timestamp'] = pd.to_datetime(df['file_timestamp'])
@@ -205,7 +205,7 @@ def heatmaps():
 
 
 def plot_data_availability_heatmap(path):
-    df = pd.read_parquet("metadata_catalog.parquet")
+    df = pd.read_parquet("C:\\Users\\plehnen\\PycharmProjects\\data_plausability\\src\\metadata_catalog.parquet")
     df = df[df['provider'] != '#recycle']
 
     df['week_start'] = (
@@ -256,9 +256,9 @@ def plot_data_availability_heatmap(path):
 
 
 if __name__ == '__main__':
-    # plot_device_summary('device_summary.csv')
+    plot_device_summary('data/device_summary.csv')
     plot_provider_summary('data/provider_summary.csv')
-    # plot_gap_summary('gap_summary.csv')
-    # plot_file_gaps('file_gaps_10min.csv')
-    # plot_offline_report('offline_report.csv')
+    plot_gap_summary('gap_summary.csv')
+    plot_file_gaps('file_gaps_10min.csv')
+    plot_offline_report('offline_report.csv')
     # plot_data_availability_heatmap("metadata_catalog.parquet")
